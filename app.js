@@ -1768,7 +1768,7 @@ async function downloadPdf() {
       doc.text("FECHA", 17, y + 5.3);
       doc.text("ESTADO", 43, y + 5.3);
       doc.text("HORARIO", 77, y + 5.3);
-      doc.text("TOTAL", 143, y + 5.3);
+      doc.text("TRABAJADAS", 143, y + 5.3);
       doc.text("OBSERVACION", 163, y + 5.3);
       return y + 8;
     };
@@ -1976,7 +1976,12 @@ async function downloadPdf() {
                 : "-",
             note = safe(e.observacion || "-"),
             noteLines = doc.splitTextToSize(note, 31).slice(0, 1),
-            rowH = 8;
+            isHoliday = ["feriado_completo", "feriado_parcial"].includes(e.estado_dia),
+            rowH = isHoliday ? 17 : 8;
+          if (y + rowH > 280) {
+            doc.addPage();
+            y = addDailyHeader(16);
+          }
           doc.setFillColor(y % 2 ? 250 : 247, 249, 247);
           doc.rect(14, y, 182, rowH, "F");
           doc.setTextColor(...ink);
@@ -1988,25 +1993,31 @@ async function downloadPdf() {
           doc.setFont("helvetica", "normal");
           doc.text(safe(schedule), 77, y + 5.2);
           doc.text(
-            works && e.minutos_trabajados
-              ? fmtMin(e.minutos_trabajados)
-              : e.estado_dia === "feriado_completo"
-                ? "8 h"
-                : e.estado_dia === "feriado_parcial"
-                  ? fmtMin(creditedEntryMinutes(e))
-                  : "-",
+            works || isHoliday ? fmtMin(actualEntryMinutes(e)) : "-",
             143,
             y + 5.2,
           );
           doc.text(noteLines, 163, y + 5.2);
+          if (isHoliday) {
+            doc.setTextColor(...green);
+            doc.text(
+              `${fmtMin(actualEntryMinutes(e))} trabajadas + ${fmtMin(holidayRecognitionEntry(e))} reconocidas por feriado = ${fmtMin(creditedEntryMinutes(e))} computadas`,
+              17, y + 10,
+            );
+            doc.text("El reconocimiento por feriado no consume horas del banco.", 17, y + 14);
+          }
           y += rowH;
+        }
+        if (y + 10 > 280) {
+          doc.addPage();
+          y = addDailyHeader(16);
         }
         doc.setFillColor(...pale);
         doc.rect(14, y, 182, 10, "F");
         doc.setTextColor(...green);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8);
-        doc.text("TOTALES", 17, y + 6.3);
+        doc.text("Total de horas trabajadas", 17, y + 6.3);
         doc.text(fmtMin(actualTotal), 143, y + 6.3);
         y += 12;
       } else {
